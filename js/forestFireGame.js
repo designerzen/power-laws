@@ -1,430 +1,365 @@
 import { sound } from './audio.js';
-import { getThemePalette, onThemeChange } from './theme.js';
+import { color, gridKeyboard, pointerPosition, reducedMotion, responsiveCanvas } from './canvas.js';
 
-// Emberline: Drossel-Schwabl Forest Fire Game teaching the Suppression Paradox
-// Cell states: 0 = empty/ash, 1 = tree, 2 = burning, 3 = rocky firebreak
+// Fire spreads between trees that share an edge, so a forest is a set of connected patches.
+// A strike on a patch burns all of it, which lets us work out the average loss exactly.
+const COLS = 40;
+const ROWS = 28;
+const CELLS = COLS * ROWS;
+const BUDGET = 50;
+
+const grow = (density) => Uint8Array.from({ length: CELLS }, () => (Math.random() < density ? 1 : 0));
+
+function neighbours(i) {
+  const x = i % COLS;
+  const out = [];
+  if (x > 0) out.push(i - 1);
+  if (x < COLS - 1) out.push(i + 1);
+  if (i >= COLS) out.push(i - COLS);
+  if (i < CELLS - COLS) out.push(i + COLS);
+  return out;
+}
+
+/** Breadth-first spread from one tree, returned as one array of cells per step. */
+function burn(trees, start) {
+  const seen = new Uint8Array(CELLS);
+  seen[start] = 1;
+  const steps = [[start]];
+  for (;;) {
+    const next = [];
+    for (const i of steps.at(-1)) {
+      for (const j of neighbours(i)) {
+        if (trees[j] && !seen[j]) {
+          seen[j] = 1;
+          next.push(j);
+        }
+      }
+    }
+    if (!next.length) return steps;
+    steps.push(next);
+  }
+}
+
+/** Largest patch, and the average share of `originalCount` trees lost to one random strike. */
+function analyse(trees, originalCount = 0) {
+  const seen = new Uint8Array(CELLS);
+  let largest = [];
+  let squares = 0;
+  let standing = 0;
+  for (let i = 0; i < CELLS; i++) {
+    if (!trees[i] || seen[i]) continue;
+    const patch = burn(trees, i).flat();
+    for (const j of patch) seen[j] = 1;
+    standing += patch.length;
+    squares += patch.length ** 2;
+    if (patch.length > largest.length) largest = patch;
+  }
+  const loss = standing ? (squares / standing / (originalCount || standing)) * 100 : 0;
+  return { standing, largest: new Set(largest), loss };
+}
+
+/** Evenly spaced top-to-bottom breaks that wander through gaps to fell as few trees as possible. */
+function planBreaks(trees) {
+  for (let count = 7; count >= 1; count--) {
+    const cuts = new Set();
+    for (let b = 1; b <= count; b++) {
+      const centre = Math.round((b * COLS) / (count + 1));
+      const reach = Math.floor(COLS / (count + 1) / 2) - 1;
+      const left = Math.max(0, centre - reach);
+      const right = Math.min(COLS - 1, centre + reach);
+      const cost = [];
+      const from = [];
+      for (let y = 0; y < ROWS; y++) {
+        cost.push([]);
+        from.push([]);
+        for (let x = left; x <= right; x++) {
+          let best = y ? Infinity : 0;
+          let source = x;
+          for (let p = Math.max(left, x - 1); y && p <= Math.min(right, x + 1); p++) {
+            if (cost[y - 1][p] < best) {
+              best = cost[y - 1][p];
+              source = p;
+            }
+          }
+          cost[y][x] = best + trees[y * COLS + x];
+          from[y][x] = source;
+        }
+      }
+      let x = left;
+      for (let c = left; c <= right; c++) if (cost[ROWS - 1][c] < cost[ROWS - 1][x]) x = c;
+      for (let y = ROWS - 1; y >= 0; y--) {
+        if (trees[y * COLS + x]) cuts.add(y * COLS + x);
+        x = from[y][x];
+      }
+    }
+    if (cuts.size <= BUDGET) return cuts;
+  }
+  return new Set();
+}
 
 export function initForestFireGame(onBadge) {
   const canvas = document.getElementById('game-canvas');
-  const histCanvas = document.getElementById('game-hist-canvas');
-  if (!canvas || !histCanvas) return;
+  const slider = document.getElementById('game-density');
+  const result = document.getElementById('game-result');
+  const strikeButton = document.getElementById('game-strike');
 
-  const ctx = canvas.getContext('2d');
-  const histCtx = histCanvas.getContext('2d');
+  let forest;
+  let cuts = new Set();
+  let before; // analysis of the forest with no firebreaks
+  let now; // analysis with the current firebreaks
+  let fire = null; // { steps, shown, spark, running }
+  let planned = false; // true while the cuts are the suggested plan
+  let frame = 0;
+  let cursorCell = -1;
 
-  const COLS = 52;
-  const ROWS = 42;
-  const TOTAL_CELLS = COLS * ROWS;
+  const standing = () => forest.map((tree, i) => (tree && !cuts.has(i) ? 1 : 0));
 
-  let grid = new Uint8Array(TOTAL_CELLS);
-  let nextGrid = new Uint8Array(TOTAL_CELLS);
-  let fireIdGrid = new Int32Array(TOTAL_CELLS); // tracks distinct fire clusters
-
-  let running = false;
-  let demoTotalSuppression = false;
-  let timeLeft = 45;
-  let activeTool = 'burn'; // 'burn' | 'water' | 'firebreak'
-
-  let score = 0;
-  let totalBurned = 0;
-  let maxFireSize = 0;
-  let currentFireSizes = new Map(); // fireId -> cells burned
-  let finishedFireSizes = [];
-  let nextFireId = 1;
-  let lastTickMs = 0;
-  let stepAccumulator = 0;
-  let badgeEarned = false;
-
-  const overlay = document.getElementById('game-overlay');
-  const overlayTitle = document.getElementById('game-overlay-title');
-  const overlayMsg = document.getElementById('game-overlay-msg');
-  const tipBox = document.getElementById('game-tip-box');
-
-  function idx(x, y) {
-    return y * COLS + x;
-  }
-
-  function seedValley(density = 0.44) {
-    grid.fill(0);
-    fireIdGrid.fill(0);
-    for (let i = 0; i < TOTAL_CELLS; i++) {
-      if (Math.random() < density) grid[i] = 1;
-    }
-  }
-
-  function startMission(isSuppressionDemo = false) {
-    demoTotalSuppression = isSuppressionDemo;
-    seedValley(isSuppressionDemo ? 0.56 : 0.44);
-    timeLeft = isSuppressionDemo ? 28 : 45;
-    score = 0;
-    totalBurned = 0;
-    maxFireSize = 0;
-    currentFireSizes.clear();
-    finishedFireSizes = [];
-    nextFireId = 1;
-    running = true;
-    overlay.classList.add('hidden');
-    sound.playPop(540, 0.08);
-
-    if (isSuppressionDemo) {
-      tipBox.innerHTML =
-        '<strong>Total Suppression Demo:</strong> Watch as automatic water-drops snuff out early fires—letting tree density surge past <strong>70%</strong> until a single spark overwhelms the entire valley!';
-    } else {
-      tipBox.innerHTML =
-        '<strong>Mission Live!</strong> Keep forest density near 45–55%. Use <em>Controlled Burns</em> or <em>Firebreaks</em> before the valley crosses the 59% tipping point!';
-    }
-    updateHUD();
-    drawHist();
-  }
-
-  function igniteCell(x, y) {
-    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
-    const i = idx(x, y);
-    if (grid[i] === 1) {
-      grid[i] = 2;
-      const fid = nextFireId++;
-      fireIdGrid[i] = fid;
-      currentFireSizes.set(fid, 1);
-      totalBurned++;
-      sound.playFire();
-    }
-  }
-
-  function applyTool(cx, cy) {
-    if (!running || demoTotalSuppression) return;
-
-    if (activeTool === 'burn') {
-      igniteCell(cx, cy);
-    } else if (activeTool === 'water') {
-      // Extinguish 5x5 radius
-      let putOut = false;
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          const nx = cx + dx;
-          const ny = cy + dy;
-          if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
-            const i = idx(nx, ny);
-            if (grid[i] === 2) {
-              grid[i] = 0;
-              fireIdGrid[i] = 0;
-              putOut = true;
-            }
-          }
-        }
+  const redrawForest = responsiveCanvas(canvas, (w) => (w * ROWS) / COLS, (ctx, w) => {
+    const cell = w / COLS;
+    const fills = { tree: color('tree'), big: color('tree-big'), burned: color('c-top'), flame: color('flame') };
+    const cut = color('cut');
+    const burnedAt = new Map();
+    fire?.steps.slice(0, fire.shown).forEach((step, age) => step.forEach((i) => burnedAt.set(i, age)));
+    for (let i = 0; i < CELLS; i++) {
+      if (!forest[i]) continue;
+      const x = (i % COLS) * cell;
+      const y = Math.floor(i / COLS) * cell;
+      if (cuts.has(i)) {
+        ctx.strokeStyle = cut;
+        ctx.lineWidth = Math.max(1.5, cell * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(x + cell * 0.25, y + cell * 0.25);
+        ctx.lineTo(x + cell * 0.75, y + cell * 0.75);
+        ctx.moveTo(x + cell * 0.75, y + cell * 0.25);
+        ctx.lineTo(x + cell * 0.25, y + cell * 0.75);
+        ctx.stroke();
+        continue;
       }
-      if (putOut) sound.playPop(720, 0.05);
-    } else if (activeTool === 'firebreak') {
-      // Cut 3x3 rocky gap (decays back to soil slowly)
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = cx + dx;
-          const ny = cy + dy;
-          if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
-            const i = idx(nx, ny);
-            if (grid[i] !== 2) {
-              grid[i] = 3;
-            }
-          }
-        }
-      }
-      sound.playPop(300, 0.05);
+      if (burnedAt.has(i)) ctx.fillStyle = fire.running && fire.shown - burnedAt.get(i) <= 3 ? fills.flame : fills.burned;
+      else ctx.fillStyle = now.largest.has(i) ? fills.big : fills.tree;
+      ctx.beginPath();
+      ctx.roundRect(x + 0.5, y + 0.5, cell - 1.5, cell - 1.5, cell * 0.28);
+      ctx.fill();
     }
-  }
-
-  function stepSimulation() {
-    nextGrid.set(grid);
-    const nextFireIds = new Int32Array(fireIdGrid);
-    const activeFidsThisStep = new Set();
-
-    // Growth rate & lightning rate
-    const growProb = demoTotalSuppression ? 0.028 : 0.017;
-    const lightningProb = demoTotalSuppression
-      ? (timeLeft > 12 ? 0.00025 : 0.00055)
-      : 0.00038;
-
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        const i = idx(x, y);
-        const state = grid[i];
-
-        if (state === 2) {
-          // Fire burns out to ash
-          nextGrid[i] = 0;
-          nextFireIds[i] = 0;
-          const fid = fireIdGrid[i];
-
-          // Spread to 4 neighbors
-          const neighbors = [
-            x > 0 ? i - 1 : -1,
-            x < COLS - 1 ? i + 1 : -1,
-            y > 0 ? i - COLS : -1,
-            y < ROWS - 1 ? i + COLS : -1,
-          ];
-          for (const ni of neighbors) {
-            if (ni >= 0 && grid[ni] === 1 && nextGrid[ni] === 1) {
-              nextGrid[ni] = 2;
-              nextFireIds[ni] = fid;
-              activeFidsThisStep.add(fid);
-              const prev = currentFireSizes.get(fid) || 0;
-              currentFireSizes.set(fid, prev + 1);
-              totalBurned++;
-            }
-          }
-        } else if (state === 0) {
-          if (Math.random() < growProb) {
-            nextGrid[i] = 1;
-          }
-        } else if (state === 3) {
-          // Firebreaks slowly erode back to soil
-          if (Math.random() < 0.006) {
-            nextGrid[i] = 0;
-          }
-        } else if (state === 1) {
-          if (Math.random() < lightningProb && nextGrid[i] === 1) {
-            // In Total Suppression Demo, auto-extinguish fires during first half
-            // so fuel builds past 75%, then suppression fails!
-            if (demoTotalSuppression && timeLeft > 13) {
-              // Suppressed immediately!
-              nextGrid[i] = 1;
-            } else {
-              nextGrid[i] = 2;
-              const fid = nextFireId++;
-              nextFireIds[i] = fid;
-              activeFidsThisStep.add(fid);
-              currentFireSizes.set(fid, 1);
-              totalBurned++;
-            }
-          }
-        }
-      }
-    }
-
-    // Finalize finished fires
-    for (const [fid, size] of currentFireSizes.entries()) {
-      if (!activeFidsThisStep.has(fid)) {
-        finishedFireSizes.push(size);
-        if (size > maxFireSize) {
-          maxFireSize = size;
-          if (size >= 140) sound.playCascade(Math.min(1, size / 600));
-        }
-        currentFireSizes.delete(fid);
-      } else if (size > maxFireSize) {
-        maxFireSize = size;
-      }
-    }
-
-    grid.set(nextGrid);
-    fireIdGrid = nextFireIds;
-
-    // Score: reward living trees, penalize massive single fires
-    const treeCount = countTrees();
-    const densityPct = (treeCount / TOTAL_CELLS) * 100;
-    score += Math.round(densityPct * 0.28);
-    if (maxFireSize > 300) {
-      score = Math.max(0, score - 8);
-    }
-  }
-
-  function countTrees() {
-    let c = 0;
-    for (let i = 0; i < TOTAL_CELLS; i++) {
-      if (grid[i] === 1) c++;
-    }
-    return c;
-  }
-
-  function finishMission() {
-    running = false;
-    // Flush any active fires into finished list
-    for (const size of currentFireSizes.values()) {
-      finishedFireSizes.push(size);
-      if (size > maxFireSize) maxFireSize = size;
-    }
-    currentFireSizes.clear();
-
-    const finalForestPct = ((countTrees() / TOTAL_CELLS) * 100).toFixed(0);
-
-    if (demoTotalSuppression) {
-      overlayTitle.textContent = `Suppression Paradox Demonstrated!`;
-      overlayMsg.textContent = `Stopping early fires let fuel surge past the 59% percolation threshold. The resulting megafire burned ${maxFireSize.toLocaleString()} trees in one cascade. Now try managing it yourself!`;
-    } else {
-      const avoidedMegafire = maxFireSize < 260;
-      overlayTitle.textContent = avoidedMegafire
-        ? `Valley Saved! Score: ${score.toLocaleString()}`
-        : `Megafire Hit! Score: ${score.toLocaleString()}`;
-      overlayMsg.textContent = avoidedMegafire
-        ? `Great strategy! You kept ${finalForestPct}% living forest and capped the largest single fire at ${maxFireSize} trees by releasing tension early.`
-        : `Living forest ended at ${finalForestPct}%, but a single power-law cascade burned ${maxFireSize.toLocaleString()} trees at once. Try burning small pockets earlier!`;
-
-      if (!badgeEarned) {
-        badgeEarned = true;
-        onBadge('emberline', 'Firebreak Strategist');
-      }
-    }
-
-    overlay.classList.remove('hidden');
-    updateHUD();
-    drawHist();
-  }
-
-  function updateHUD() {
-    const trees = countTrees();
-    const density = (trees / TOTAL_CELLS) * 100;
-
-    document.getElementById('game-time').textContent = `${Math.max(0, Math.ceil(timeLeft))}s`;
-    document.getElementById('game-forest').textContent = `${density.toFixed(0)}%`;
-    document.getElementById('game-max-fire').textContent = maxFireSize.toLocaleString();
-    document.getElementById('game-score').textContent = score.toLocaleString();
-
-    const densityBar = document.getElementById('game-density-bar');
-    densityBar.style.width = `${Math.min(100, density)}%`;
-
-    const allSizes = [...finishedFireSizes, ...currentFireSizes.values()];
-    document.getElementById('game-fire-count').textContent = String(allSizes.length);
-    document.getElementById('game-total-burned').textContent = totalBurned.toLocaleString();
-
-    const topShare = totalBurned > 0 ? (maxFireSize / totalBurned) * 100 : 0;
-    document.getElementById('game-top-fire-share').textContent = `${topShare.toFixed(0)}%`;
-  }
-
-  function drawGrid() {
-    const { width, height } = canvas;
-    const cw = width / COLS;
-    const ch = height / ROWS;
-    const pal = getThemePalette();
-
-    ctx.fillStyle = pal.forestBg;
-    ctx.fillRect(0, 0, width, height);
-
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        const s = grid[idx(x, y)];
-        if (s === 0) continue;
-        if (s === 1) {
-          ctx.fillStyle = (x + y) % 2 === 0 ? pal.treeA : pal.treeB;
-        } else if (s === 2) {
-          ctx.fillStyle = Math.random() < 0.5 ? '#ff5a26' : '#ffb020';
-        } else if (s === 3) {
-          ctx.fillStyle = pal.firebreak;
-        }
-        ctx.fillRect(x * cw + 0.5, y * ch + 0.5, cw - 1, ch - 1);
-      }
-    }
-  }
-
-  function drawHist() {
-    const { width, height } = histCanvas;
-    const pad = { top: 14, right: 12, bottom: 26, left: 32 };
-    const w = width - pad.left - pad.right;
-    const h = height - pad.top - pad.bottom;
-
-    const pal = getThemePalette();
-    histCtx.clearRect(0, 0, width, height);
-    histCtx.fillStyle = pal.canvasBg;
-    histCtx.fillRect(0, 0, width, height);
-
-    const allSizes = [...finishedFireSizes, ...currentFireSizes.values()];
-    const buckets = [
-      { label: '1-5', lo: 1, hi: 5, count: 0 },
-      { label: '6-25', lo: 6, hi: 25, count: 0 },
-      { label: '26-100', lo: 26, hi: 100, count: 0 },
-      { label: '101-300', lo: 101, hi: 300, count: 0 },
-      { label: '300+', lo: 301, hi: 99999, count: 0 },
-    ];
-
-    for (const sz of allSizes) {
-      for (const b of buckets) {
-        if (sz >= b.lo && sz <= b.hi) {
-          b.count++;
-          break;
-        }
-      }
-    }
-
-    const maxCount = Math.max(1, ...buckets.map((b) => b.count));
-    const barW = w / buckets.length;
-
-    buckets.forEach((b, i) => {
-      const bh = (b.count / maxCount) * h;
-      const x = pad.left + i * barW + 6;
-      const y = pad.top + h - bh;
-      histCtx.fillStyle = i >= 3 ? '#ff5a26' : i === 2 ? '#ffb020' : '#2dd4bf';
-      histCtx.fillRect(x, y, barW - 12, bh);
-
-      histCtx.fillStyle = pal.textMuted;
-      histCtx.font = '10px JetBrains Mono, monospace';
-      histCtx.textAlign = 'center';
-      histCtx.fillText(b.label, x + (barW - 12) / 2, height - 8);
-      if (b.count > 0) {
-        histCtx.fillStyle = pal.text;
-        histCtx.fillText(String(b.count), x + (barW - 12) / 2, Math.max(12, y - 4));
-      }
-    });
-  }
-
-  // Pointer input on game canvas
-  let dragging = false;
-  function handleGamePointer(e) {
-    const rect = canvas.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - rect.left) / rect.width) * COLS);
-    const y = Math.floor(((e.clientY - rect.top) / rect.height) * ROWS);
-    applyTool(x, y);
-  }
-
-  canvas.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    handleGamePointer(e);
-  });
-  window.addEventListener('pointerup', () => {
-    dragging = false;
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (dragging) handleGamePointer(e);
+    const ring = (i, style, r) => {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(((i % COLS) + 0.5) * cell, (Math.floor(i / COLS) + 0.5) * cell, r, 0, Math.PI * 2);
+      ctx.stroke();
+    };
+    if (fire) ring(fire.spark, color('text'), cell * 1.1);
+    if (cursorCell >= 0) ring(cursorCell, color('violet'), cell * 0.8);
   });
 
-  // Tool dock buttons
-  document.querySelectorAll('.tool-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      activeTool = btn.dataset.tool;
-      sound.playPop(420, 0.04);
-    });
+  // Average loss at each tree cover, measured on random forests of this size.
+  const curve = [];
+  for (let cover = 40; cover <= 85; cover += 3) {
+    let sum = 0;
+    for (let t = 0; t < 24; t++) sum += analyse(grow(cover / 100)).loss;
+    curve.push({ cover, loss: sum / 24 });
+  }
+  const redrawCurve = responsiveCanvas(document.getElementById('game-curve-canvas'), () => 200, (ctx, w, h) => {
+    const pad = { left: 44, right: 14, top: 12, bottom: 42 };
+    const px = (cover) => pad.left + ((cover - 40) / 45) * (w - pad.left - pad.right);
+    const py = (loss) => pad.top + (1 - loss / 100) * (h - pad.top - pad.bottom);
+    ctx.font = '12px Inter, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = color('border');
+    ctx.fillStyle = color('text-muted');
+    ctx.textAlign = 'right';
+    for (const loss of [0, 50, 100]) {
+      ctx.beginPath();
+      ctx.moveTo(pad.left, py(loss));
+      ctx.lineTo(w - pad.right, py(loss));
+      ctx.stroke();
+      ctx.fillText(`${loss}%`, pad.left - 8, py(loss));
+    }
+    ctx.textAlign = 'center';
+    for (const cover of [40, 50, 60, 70, 80]) ctx.fillText(`${cover}%`, px(cover), h - 28);
+    ctx.fillText('Tree cover', pad.left + (w - pad.left - pad.right) / 2, h - 9);
+    ctx.strokeStyle = color('c-rest');
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    curve.forEach((p, i) => (i ? ctx.lineTo(px(p.cover), py(p.loss)) : ctx.moveTo(px(p.cover), py(p.loss))));
+    ctx.stroke();
+
+    const x = px(Number(slider.value));
+    const dot = (loss, fill) => {
+      for (const [r, style] of [[8, color('surface')], [6, fill]]) {
+        ctx.fillStyle = style;
+        ctx.beginPath();
+        ctx.arc(x, py(loss), r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    if (cuts.size) {
+      ctx.strokeStyle = color('text-muted');
+      ctx.beginPath();
+      ctx.moveTo(x, py(before.loss));
+      ctx.lineTo(x, py(now.loss));
+      ctx.stroke();
+      dot(before.loss, color('text-muted'));
+    }
+    dot(now.loss, color('c-top'));
   });
 
-  document.getElementById('game-start-btn').addEventListener('click', () => startMission(false));
-  document.getElementById('game-auto-suppress-btn').addEventListener('click', () => startMission(true));
-
-  function loop(ts) {
-    if (!lastTickMs) lastTickMs = ts;
-    const dt = Math.min(0.1, (ts - lastTickMs) / 1000);
-    lastTickMs = ts;
-
-    if (running) {
-      timeLeft -= dt;
-      stepAccumulator += dt;
-      const stepInterval = 0.085;
-      while (stepAccumulator >= stepInterval) {
-        stepSimulation();
-        stepAccumulator -= stepInterval;
-      }
-      updateHUD();
-      drawHist();
-      if (timeLeft <= 0) {
-        finishMission();
-      }
-    }
-    drawGrid();
-    requestAnimationFrame(loop);
+  function refresh() {
+    now = analyse(standing(), before.standing);
+    document.getElementById('game-cuts').textContent = String(BUDGET - cuts.size);
+    document.getElementById('game-before').textContent = `${Math.round(before.loss)}%`;
+    document.getElementById('game-now').textContent = `${Math.round(now.loss)}%`;
+    document.getElementById('game-clear').disabled = cuts.size === 0;
+    redrawForest();
+    redrawCurve();
   }
 
-  onThemeChange(() => {
-    drawHist();
-    drawGrid();
+  function clearFire() {
+    cancelAnimationFrame(frame);
+    fire = null;
+    strikeButton.disabled = false;
+  }
+
+  function newForest() {
+    clearFire();
+    document.getElementById('game-density-value').textContent = `${slider.value}%`;
+    forest = grow(Number(slider.value) / 100);
+    cuts = new Set();
+    planned = false;
+    before = analyse(forest);
+    result.textContent = 'Drag across trees to cut firebreaks, then send the lightning.';
+    refresh();
+  }
+
+  function setCut(i, add) {
+    if (!forest[i] || cuts.has(i) === add) return;
+    if (add && cuts.size >= BUDGET) {
+      result.textContent = 'No cuts left. Click a cut to take it back, or send the lightning.';
+      return;
+    }
+    if (fire) {
+      clearFire();
+      result.textContent = 'Forest restored. Adjust your firebreaks and try again.';
+    }
+    if (add) cuts.add(i);
+    else cuts.delete(i);
+    planned = false;
+  }
+
+  function strike() {
+    clearFire();
+    const trees = standing();
+    const candidates = [...trees.keys()].filter((i) => trees[i]);
+    const spark = candidates[Math.floor(Math.random() * candidates.length)];
+    const steps = burn(trees, spark);
+    const lost = steps.flat().length;
+    const unprotected = burn(forest, spark).flat().length;
+    const share = (n) => {
+      const pct = (n / before.standing) * 100;
+      return pct < 1 ? 'less than 1%' : `${Math.round(pct)}%`;
+    };
+    fire = { steps, spark, shown: 1, running: true };
+    strikeButton.disabled = true;
+    result.textContent = 'Lightning!';
+    sound.playFire();
+    if (lost > 200) sound.playCascade(Math.min(1, lost / 600));
+
+    const finish = () => {
+      fire.shown = steps.length;
+      fire.running = false;
+      strikeButton.disabled = false;
+      const solved = cuts.size > 0 && !planned && now.loss <= before.loss / 2;
+      result.textContent = cuts.size
+        ? `This strike burned ${share(lost)} of the forest. Without the firebreaks it would have burned ${share(unprotected)}.${solved ? ' You have at least halved the average loss!' : ''}`
+        : `This strike burned ${share(lost)} of the forest. Now cut some firebreaks and compare.`;
+      redrawForest();
+      if (solved) onBadge('emberline', 'Firebreak Strategist');
+    };
+    if (reducedMotion.matches) {
+      finish();
+      return;
+    }
+    const stepMs = Math.min(70, 3000 / steps.length);
+    const start = performance.now();
+    const animate = (time) => {
+      fire.shown = Math.max(1, Math.floor((time - start) / stepMs));
+      if (fire.shown >= steps.length + 3) {
+        finish();
+        return;
+      }
+      redrawForest();
+      frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+  }
+
+  // Drag to cut. Starting on an existing cut puts trees back instead.
+  let stroke = null;
+  const cellAt = (event) => {
+    const { x, y } = pointerPosition(canvas, event);
+    return {
+      x: Math.min(COLS - 1, Math.max(0, Math.floor((x / canvas.clientWidth) * COLS))),
+      y: Math.min(ROWS - 1, Math.max(0, Math.floor((y / canvas.clientHeight) * ROWS))),
+    };
+  };
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || fire?.running) return;
+    canvas.setPointerCapture(event.pointerId);
+    const at = cellAt(event);
+    const i = at.y * COLS + at.x;
+    stroke = { ...at, add: !cuts.has(i) };
+    setCut(i, stroke.add);
+    refresh();
   });
-  seedValley(0.46);
-  updateHUD();
-  drawHist();
-  drawGrid();
-  requestAnimationFrame(loop);
+  canvas.addEventListener('pointermove', (event) => {
+    if (!stroke) return;
+    const to = cellAt(event);
+    const steps = Math.max(Math.abs(to.x - stroke.x), Math.abs(to.y - stroke.y));
+    if (!steps) return;
+    for (let s = 1; s <= steps; s++) {
+      const x = Math.round(stroke.x + ((to.x - stroke.x) * s) / steps);
+      const y = Math.round(stroke.y + ((to.y - stroke.y) * s) / steps);
+      setCut(y * COLS + x, stroke.add);
+    }
+    Object.assign(stroke, to);
+    refresh();
+  });
+  const endStroke = () => { stroke = null; };
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+  gridKeyboard(canvas, COLS, ROWS, {
+    onMove: (x, y) => {
+      cursorCell = x < 0 ? -1 : y * COLS + x;
+      redrawForest();
+    },
+    onAct: (x, y) => {
+      if (fire?.running) return;
+      const i = y * COLS + x;
+      setCut(i, !cuts.has(i));
+      refresh();
+    },
+  });
+
+  strikeButton.addEventListener('click', strike);
+  slider.addEventListener('input', newForest);
+  document.getElementById('game-new').addEventListener('click', newForest);
+  document.getElementById('game-clear').addEventListener('click', () => {
+    clearFire();
+    cuts = new Set();
+    result.textContent = 'Cuts removed. Drag across trees to start again.';
+    refresh();
+  });
+  document.getElementById('game-plan').addEventListener('click', () => {
+    clearFire();
+    cuts = planBreaks(forest);
+    planned = true;
+    result.textContent = cuts.size
+      ? 'One approach: split the forest into strips, so no spark can reach everything.'
+      : 'This forest is too dense to split from top to bottom with 50 cuts.';
+    refresh();
+  });
+
+  newForest();
 }

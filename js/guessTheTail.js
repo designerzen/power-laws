@@ -40,8 +40,8 @@ const QUESTIONS = [
   },
   {
     category: 'Visual Math',
-    question: 'How can you instantly spot a Power Law on a scientific graph?',
-    context: 'Think back to the Chapter 1 chart toggle.',
+    question: 'Which pattern is a clue that data may follow a power law?',
+    context: 'Think back to the “How rare?” view in Chapter 1.',
     options: [
       'It forms a symmetric bell on a linear chart',
       'It forms a straight diagonal line on a Log-Log chart',
@@ -50,21 +50,21 @@ const QUESTIONS = [
     ],
     correct: 1,
     explanation:
-      'Taking the logarithm of P(x) = C·x^(−α) gives log P(x) = log C − α·log(x)—a straight line with slope −α on a log-log plot!',
+      'Taking the logarithm of P(x) = C·x^(−α) gives log P(x) = log C − α·log(x), a straight line on a log-log plot. It is a clue rather than proof, because other distributions can look straight over a short range.',
   },
   {
     category: 'Risk Management',
     question: 'Why did 20th-century "put out every wildfire immediately" policies backfire?',
-    context: 'Think about the Emberline simulation.',
+    context: 'Think about the tree cover slider in Emberline.',
     options: [
       'Trees stopped growing altogether',
-      'Suppressing small fires let fuel connect across the landscape, guaranteeing megafires',
+      'Without small fires, fuel built up and joined together, so later fires could spread further',
       'Water drops made the soil flammable',
       'Lightning strikes doubled every decade',
     ],
     correct: 1,
     explanation:
-      'Total suppression pushes forests past the percolation tipping point (~59% connected fuel), turning frequent harmless burns into unstoppable power-law megafires.',
+      'Small fires clear out fuel. Without them, fuel builds up and joins together, so a fire that escapes can travel much further. Emberline shows a similar jump once tree cover passes about 60%.',
   },
   {
     category: 'Cosmic Scale',
