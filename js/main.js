@@ -1,6 +1,6 @@
 import { sound } from './audio.js';
 import { initThemeToggle, getThemePalette, onThemeChange } from './theme.js';
-import { initBellVsPower } from './bellVsPower.js';
+import { initBellVsPower, computeTopShare } from './bellVsPower.js';
 import { initSandpile } from './sandpile.js';
 import { initDevastationExplorer } from './devastationExplorer.js';
 import { initForestFireGame } from './forestFireGame.js';
@@ -41,7 +41,7 @@ function initHeroCanvas() {
   let h = 0;
   const ripples = [];
   const events = [];
-  let maxSpike = 1;
+
 
   const countEl = document.getElementById('hero-event-count');
   const shareEl = document.getElementById('hero-top-share');
@@ -65,10 +65,10 @@ function initHeroCanvas() {
 
     events.push(mag);
     if (events.length > 500) events.shift();
-    if (mag > maxSpike) maxSpike = mag;
+
 
     const isBig = mag > 18;
-    ripples.push({
+    if (!motion.matches) ripples.push({
       x: Math.random() * w * 0.85 + w * 0.08,
       y: Math.random() * h * 0.8 + h * 0.1,
       r: 2,
@@ -83,12 +83,8 @@ function initHeroCanvas() {
     }
 
     // Update telemetry
-    const sorted = [...events].sort((a, b) => b - a);
-    const topN = Math.max(1, Math.ceil(sorted.length * 0.01));
-    const total = sorted.reduce((a, b) => a + b, 0);
-    const topSum = sorted.slice(0, topN).reduce((a, b) => a + b, 0);
-    const share = total > 0 ? (topSum / total) * 100 : 0;
-
+    const share = computeTopShare(events);
+    const maxSpike = Math.max(...events);
     if (countEl) countEl.textContent = events.length.toLocaleString();
     if (shareEl) shareEl.textContent = `${share.toFixed(0)}%`;
     if (maxEl) maxEl.textContent = `${maxSpike.toFixed(0)}×`;
@@ -102,8 +98,19 @@ function initHeroCanvas() {
     });
   }
 
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
+  let pending = false;
+  function schedule() {
+    if (pending || motion.matches || canvas.getBoundingClientRect().bottom <= 0) return;
+    pending = true;
+    requestAnimationFrame(animate);
+  }
+  motion.addEventListener('change', schedule);
+  new IntersectionObserver(schedule).observe(canvas);
   function animate() {
+    pending = false;
+    if (motion.matches) return;
     frame++;
     const pal = getThemePalette();
     ctx.fillStyle = pal.heroFade;
@@ -130,7 +137,7 @@ function initHeroCanvas() {
       }
     }
     ctx.globalAlpha = 1;
-    requestAnimationFrame(animate);
+    schedule();
   }
 
   resize();
@@ -140,8 +147,8 @@ function initHeroCanvas() {
     ctx.fillStyle = pal.canvasBg;
     ctx.fillRect(0, 0, w, h);
   });
-  for (let i = 0; i < 30; i++) spawnEvent(false);
-  requestAnimationFrame(animate);
+  for (let i = 0; i < 100; i++) spawnEvent(false);
+  schedule();
 }
 
 // ---------- Scroll Progress & Active Nav ----------

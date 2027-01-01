@@ -7,15 +7,10 @@
   <title>The Escalation Effect — An Interactive Guide to Power Laws in Nature</title>
   <script>
     (function () {
-      try {
-        var saved = localStorage.getItem('power-laws-theme');
-        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.colorScheme = theme;
-      } catch (e) {
-        document.documentElement.dataset.theme = 'dark';
-        document.documentElement.style.colorScheme = 'dark';
-      }
+      let saved;
+      try { saved = localStorage.getItem('power-laws-theme'); } catch {}
+      document.documentElement.dataset.theme = saved === 'light' || saved === 'dark'
+        ? saved : window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     })();
   </script>
   <meta name="description" content="An interactive, playable visual guide to power laws, self-organized criticality, and why nature's greatest devastation happens through rapid escalation rather than gradual change." />
@@ -51,11 +46,11 @@
             <span class="badge-dot" data-badge="quiz" title="Tail-Risk Master"></span>
           </div>
         </div>
-        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="true" title="Switch to Light Mode">
+        <button id="theme-toggle" aria-label="Dark mode" class="icon-btn" type="button" aria-pressed="true" title="Switch to Light Mode">
           <span id="theme-icon" aria-hidden="true">🌙</span>
           <span id="theme-label" class="sound-label">Dark</span>
         </button>
-        <button id="sound-toggle" class="icon-btn" type="button" aria-pressed="false" title="Toggle procedural sound effects">
+        <button id="sound-toggle" aria-label="Sound effects" class="icon-btn" type="button" aria-pressed="false" title="Toggle procedural sound effects">
           <span id="sound-icon" aria-hidden="true">🔇</span>
           <span class="sound-label">Sound</span>
         </button>
@@ -71,14 +66,14 @@
     <div class="container hero-content">
       <div class="eyebrow">
         <span class="pulse-dot"></span>
-        Interactive Explorable Explanation
+        Power laws in nature · 5 interactive chapters
       </div>
       <h1 class="hero-title">
-        Nature doesn't break <span class="text-teal">gradually</span>.<br />
-        It breaks in <span class="text-ember">cascades</span>.
+        How can <span class="text-teal">one grain</span><br />
+        start an <span class="text-ember">avalanche</span>?
       </h1>
       <p class="hero-subtitle">
-        Humans are wired to expect smooth, average change. Yet earthquakes, wildfires, solar flares, and landslides obey <strong>power laws</strong>—where 99% of events are forgettable whispers, and the rarest 1% unleashes almost all the devastation.
+        A slope can build up slowly and collapse in seconds. A cascade explains how that happens. A <strong>power law</strong> describes how often events of different sizes occur. Explore when a few large events can account for most of the damage.
       </p>
       <div class="hero-actions">
         <a href="#bell-vs-power" class="btn btn-primary">Start Exploring ↓</a>
@@ -88,7 +83,7 @@
 
       <div class="hero-telemetry">
         <div class="telemetry-card">
-          <span class="telemetry-label">Live Simulation Events</span>
+          <span class="telemetry-label">Simulated events · latest 500</span>
           <span class="telemetry-value mono" id="hero-event-count">0</span>
         </div>
         <div class="telemetry-card">
@@ -96,7 +91,7 @@
           <span class="telemetry-value mono text-ember" id="hero-top-share">0%</span>
         </div>
         <div class="telemetry-card">
-          <span class="telemetry-label">Biggest Escalation Spike</span>
+          <span class="telemetry-label">Largest event in sample</span>
           <span class="telemetry-value mono text-amber" id="hero-max-spike">1.0×</span>
         </div>
       </div>
@@ -131,6 +126,7 @@
             </div>
           </div>
 
+          <p class="small-note">Move α back and forth to compare the same draws. Event sizes are capped at 25,000. The top 1% includes a proportional share of the event at the cutoff when needed.</p>
           <div class="alpha-slider-bar">
             <label for="alpha-slider">
               Power-Law Exponent <strong class="mono text-violet">α = <span id="alpha-value">2.00</span></strong>
@@ -138,9 +134,9 @@
             </label>
             <input type="range" id="alpha-slider" min="1.35" max="3.40" step="0.05" value="2.00" />
             <div class="slider-ticks mono">
-              <span>1.35 (Catastrophic Tail)</span>
-              <span>2.00 (Classic Nature)</span>
-              <span>3.40 (Tamer Tail)</span>
+              <span>1.35 · Heavier</span>
+              <span>2.00</span>
+              <span>3.40 · Lighter</span>
             </div>
           </div>
 
@@ -209,7 +205,7 @@
               </div>
             </div>
             <div class="insight-callout" id="scale-explainer">
-              <strong>Try switching to Log-Log Scale!</strong> On a linear graph, a power law looks like an L-shaped cliff. On a <em>log-log</em> graph, it snaps into a <strong>straight diagonal line</strong>—the universal fingerprint of scale-free nature.
+              <strong>Try the log-log scale.</strong> In that view, both axes use equal steps for equal ratios. Look for points near a straight line. A small sample can scatter widely, especially at the far right.
             </div>
           </div>
         </div>

@@ -87,37 +87,26 @@ export function onThemeChange(cb) {
 }
 
 export function initThemeToggle() {
-  let saved = null;
+  const system = window.matchMedia?.('(prefers-color-scheme: light)');
+  let manual = false;
   try {
-    saved = localStorage.getItem(STORAGE_KEY);
-  } catch {
-    saved = null;
-  }
+    manual = ['dark', 'light'].includes(localStorage.getItem(STORAGE_KEY));
+  } catch {}
+  applyTheme(getTheme());
 
-  const initial = saved === 'light' || saved === 'dark' ? saved : 'dark';
-  applyTheme(initial, false);
-
-  // Follow OS theme changes if user hasn't explicitly chosen a preference
-  const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-  if (mq && mq.addEventListener) {
-    mq.addEventListener('change', (e) => {
-      let hasSaved = false;
-      try {
-        hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
-      } catch {
-        hasSaved = false;
-      }
-      if (!hasSaved) {
-        applyTheme(e.matches ? 'dark' : 'light', false);
-      }
-    });
+  function followSystem() {
+    if (!manual) applyTheme(system?.matches ? 'light' : 'dark');
   }
+  system?.addEventListener('change', followSystem);
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    manual = ['dark', 'light'].includes(event.newValue);
+    if (manual) applyTheme(event.newValue);
+    else followSystem();
+  });
 
-  const btn = document.getElementById('theme-toggle');
-  if (btn) {
-    btn.addEventListener('click', () => {
-      const next = getTheme() === 'dark' ? 'light' : 'dark';
-      applyTheme(next, true);
-    });
-  }
+  document.getElementById('theme-toggle')?.addEventListener('click', () => {
+    manual = true;
+    applyTheme(getTheme() === 'dark' ? 'light' : 'dark', true);
+  });
 }

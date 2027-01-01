@@ -10,10 +10,9 @@ function sampleNormal(mean = 10, std = 2.2) {
   return Math.max(0.5, mean + z * std);
 }
 
-function samplePowerLaw(alpha = 2.0, xMin = 1.0) {
-  const u = Math.random();
+function samplePowerLaw(alpha, u) {
   // Pareto PDF: P(x) ~ x^(-alpha), CDF: 1 - (x_min / x)^(alpha - 1)
-  const val = xMin * Math.pow(1 - u, -1 / (alpha - 1));
+  const val = Math.pow(1 - u, -1 / (alpha - 1));
   return Math.min(val, 25000);
 }
 
@@ -23,15 +22,15 @@ function formatNum(n) {
   return n.toFixed(1);
 }
 
-function computeTopShare(samples, fraction = 0.01) {
+export function computeTopShare(samples, fraction = 0.01) {
   if (samples.length === 0) return 0;
   const sorted = [...samples].sort((a, b) => b - a);
-  const topCount = Math.max(1, Math.ceil(sorted.length * fraction));
+  const topCount = sorted.length * fraction;
   let total = 0;
   let topSum = 0;
   for (let i = 0; i < sorted.length; i++) {
     total += sorted[i];
-    if (i < topCount) topSum += sorted[i];
+    if (i < topCount) topSum += sorted[i] * Math.min(1, topCount - i);
   }
   return total > 0 ? (topSum / total) * 100 : 0;
 }
@@ -55,30 +54,26 @@ export function initBellVsPower(onBadge) {
   let scaleMode = 'linear'; // 'linear' | 'log'
   let bellSamples = [];
   let powerSamples = [];
+  let draws = [];
   let interactedLog = false;
   let droppedTotal = 0;
 
   function updateAlphaHint() {
     alphaValue.textContent = alpha.toFixed(2);
-    if (alpha <= 1.65) {
-      alphaHint.textContent = '(Ultra-heavy tail — infinite mean! Mega-events dominate everything)';
-    } else if (alpha <= 2.25) {
-      alphaHint.textContent = '(Wildfire & Earthquake regime — classic natural power law)';
-    } else if (alpha <= 2.8) {
-      alphaHint.textContent = '(Moderate power law — rare spikes still far exceed the average)';
-    } else {
-      alphaHint.textContent = '(Steeper tail — closer to tame, though big outliers still happen)';
-    }
+    const factor = Math.pow(2, alpha);
+    alphaHint.textContent = 'Double the size and the model density falls by a factor of ' + factor.toFixed(2) + '.';
   }
 
   function addSamples(count) {
     for (let i = 0; i < count; i++) {
       bellSamples.push(sampleNormal(10, 2.2));
-      powerSamples.push(samplePowerLaw(alpha, 1.0));
+      draws.push(Math.random());
+      powerSamples.push(samplePowerLaw(alpha, draws.at(-1)));
     }
     droppedTotal += count;
     if (bellSamples.length > 15000) {
       bellSamples = bellSamples.slice(-15000);
+      draws = draws.slice(-15000);
       powerSamples = powerSamples.slice(-15000);
     }
     if (count >= 100) {
@@ -93,6 +88,7 @@ export function initBellVsPower(onBadge) {
   }
 
   function resetSamples() {
+    draws = [];
     bellSamples = [];
     powerSamples = [];
     render();
@@ -308,6 +304,8 @@ export function initBellVsPower(onBadge) {
   }
 
   function render() {
+    btnLinear.setAttribute('aria-pressed', String(scaleMode === 'linear'));
+    btnLog.setAttribute('aria-pressed', String(scaleMode === 'log'));
     drawChart(bellCtx, bellSamples, { isPower: false });
     drawChart(powerCtx, powerSamples, { isPower: true });
 
@@ -334,10 +332,10 @@ export function initBellVsPower(onBadge) {
     document.getElementById('power-max').textContent = formatNum(powerMax);
     document.getElementById('power-top1').textContent = `${powerTop1.toFixed(1)}%`;
 
-    document.getElementById('bell-share-bar').style.width = `${Math.max(2, bellTop1)}%`;
-    document.getElementById('bell-share-text').textContent = `${bellTop1.toFixed(0)}%`;
-    document.getElementById('power-share-bar').style.width = `${Math.max(2, powerTop1)}%`;
-    document.getElementById('power-share-text').textContent = `${powerTop1.toFixed(0)}%`;
+    document.getElementById('bell-share-bar').style.width = `${bellTop1}%`;
+    document.getElementById('bell-share-text').textContent = `${bellTop1.toFixed(1)}%`;
+    document.getElementById('power-share-bar').style.width = `${powerTop1}%`;
+    document.getElementById('power-share-text').textContent = `${powerTop1.toFixed(1)}%`;
 
     const ratioBadge = document.getElementById('ratio-badge');
     if (bellTop1 > 0) {
@@ -356,10 +354,7 @@ export function initBellVsPower(onBadge) {
   alphaSlider.addEventListener('input', () => {
     alpha = parseFloat(alphaSlider.value);
     updateAlphaHint();
-    // Re-sample power law with same count so user immediately sees the effect of alpha
-    const n = Math.max(250, powerSamples.length);
-    powerSamples = [];
-    for (let i = 0; i < n; i++) powerSamples.push(samplePowerLaw(alpha, 1.0));
+    powerSamples = draws.map(u => samplePowerLaw(alpha, u));
     render();
   });
 
@@ -368,7 +363,7 @@ export function initBellVsPower(onBadge) {
     btnLinear.classList.add('active');
     btnLog.classList.remove('active');
     scaleExplainer.innerHTML =
-      '<strong>Try switching to Log-Log Scale!</strong> On a linear graph, a power law looks like an L-shaped cliff. On a <em>log-log</em> graph, it snaps into a <strong>straight diagonal line</strong>—the universal fingerprint of scale-free nature.';
+      '<strong>Try the log-log scale.</strong> In that view, both axes use equal steps for equal ratios. Look for points near a straight line. A small sample can scatter widely, especially at the far right.';
     render();
   });
 
@@ -379,7 +374,7 @@ export function initBellVsPower(onBadge) {
     interactedLog = true;
     sound.playPop(620, 0.06);
     scaleExplainer.innerHTML =
-      '<strong>Behold the Power-Law Fingerprint!</strong> Notice how the orange dots follow the dashed straight line (slope <code>−α</code>), while the teal Bell Curve plunges vertically—meaning extreme outliers are practically impossible there.';
+      '<strong>Watch the dashed line.</strong> Its slope is <code>−α</code>. Add 1,000 events and see where the orange dots follow the model. The largest events are rare, so their estimates vary most.';
     if (droppedTotal >= 500 || powerSamples.length >= 250) {
       onBadge('bell', 'Fat Tail Explorer');
     }
@@ -391,7 +386,8 @@ export function initBellVsPower(onBadge) {
   // Seed initial samples so charts look rich right away
   for (let i = 0; i < 250; i++) {
     bellSamples.push(sampleNormal(10, 2.2));
-    powerSamples.push(samplePowerLaw(alpha, 1.0));
+    draws.push(Math.random());
+    powerSamples.push(samplePowerLaw(alpha, draws.at(-1)));
   }
   render();
 }
