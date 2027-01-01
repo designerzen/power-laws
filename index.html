@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Escalation Effect — An Interactive Guide to Power Laws in Nature</title>
+  <meta name="description" content="An interactive, playable visual guide to power laws, self-organized criticality, and why nature's greatest devastation happens through rapid escalation rather than gradual change." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Navigation & Gamified Field Researcher HUD -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#hero" class="brand">
+        <span class="brand-mark" aria-hidden="true">x<sup>−α</sup></span>
+        <span class="brand-text">Power Laws</span>
+      </a>
+      <nav class="site-nav" aria-label="Chapters">
+        <a href="#bell-vs-power" class="nav-link">1. Fat Tails</a>
+        <a href="#sandpile" class="nav-link">2. Sandpile</a>
+        <a href="#nature-infographics" class="nav-link">3. Nature's Scale</a>
+        <a href="#emberline-game" class="nav-link">4. Emberline Game</a>
+        <a href="#intuition-quiz" class="nav-link">5. Intuition Test</a>
+      </nav>
+      <div class="header-controls">
+        <div class="progress-pill" title="Explore labs and play games to earn all 5 Field Badges">
+          <span class="progress-label">Badges</span>
+          <span class="progress-count" id="badge-count">0 / 5</span>
+          <div class="badge-dots" id="badge-dots" aria-hidden="true">
+            <span class="badge-dot" data-badge="bell" title="Fat Tail Explorer"></span>
+            <span class="badge-dot" data-badge="sandpile" title="Avalanche Trigger"></span>
+            <span class="badge-dot" data-badge="nature" title="Scale Investigator"></span>
+            <span class="badge-dot" data-badge="emberline" title="Firebreak Strategist"></span>
+            <span class="badge-dot" data-badge="quiz" title="Tail-Risk Master"></span>
+          </div>
+        </div>
+        <button id="sound-toggle" class="icon-btn" type="button" aria-pressed="false" title="Toggle procedural sound effects">
+          <span id="sound-icon" aria-hidden="true">🔇</span>
+          <span class="sound-label">Sound</span>
+        </button>
+      </div>
+    </div>
+    <div class="scroll-progress-bar" id="scroll-progress"></div>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section id="hero" class="hero">
+    <canvas id="hero-canvas" class="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-overlay"></div>
+    <div class="container hero-content">
+      <div class="eyebrow">
+        <span class="pulse-dot"></span>
+        Interactive Explorable Explanation
+      </div>
+      <h1 class="hero-title">
+        Nature doesn't break <span class="text-teal">gradually</span>.<br />
+        It breaks in <span class="text-ember">cascades</span>.
+      </h1>
+      <p class="hero-subtitle">
+        Humans are wired to expect smooth, average change. Yet earthquakes, wildfires, solar flares, and landslides obey <strong>power laws</strong>—where 99% of events are forgettable whispers, and the rarest 1% unleashes almost all the devastation.
+      </p>
+      <div class="hero-actions">
+        <a href="#bell-vs-power" class="btn btn-primary">Start Exploring ↓</a>
+        <a href="#emberline-game" class="btn btn-secondary">Jump to Wildfire Game 🔥</a>
+        <button id="hero-trigger-btn" class="btn btn-ghost" type="button">Trigger a Cascade ⚡</button>
+      </div>
+
+      <div class="hero-telemetry">
+        <div class="telemetry-card">
+          <span class="telemetry-label">Live Simulation Events</span>
+          <span class="telemetry-value mono" id="hero-event-count">0</span>
+        </div>
+        <div class="telemetry-card">
+          <span class="telemetry-label">Damage from Top 1% Events</span>
+          <span class="telemetry-value mono text-ember" id="hero-top-share">0%</span>
+        </div>
+        <div class="telemetry-card">
+          <span class="telemetry-label">Biggest Escalation Spike</span>
+          <span class="telemetry-value mono text-amber" id="hero-max-spike">1.0×</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <!-- CHAPTER 1: BELL CURVES VS POWER LAWS -->
+    <section id="bell-vs-power" class="chapter">
+      <div class="container">
+        <div class="chapter-header">
+          <span class="chapter-tag">Chapter 01 · The Math of Extremes</span>
+          <h2>Two Worlds: The Bell Curve vs. The Power Law</h2>
+          <p class="chapter-lead">
+            In a <strong>Normal (Bell Curve)</strong> world—like human height—events cluster tightly around the average. You will never meet someone 10× taller than average. In a <strong>Power-Law</strong> world—like earthquakes or wildfires—there is no "typical" size, and a single monster event can dwarf thousands of normal ones combined.
+          </p>
+        </div>
+
+        <div class="interactive-panel">
+          <div class="panel-toolbar">
+            <div class="control-group">
+              <button class="btn btn-primary btn-sm" id="btn-drop-10" type="button">+10 Events</button>
+              <button class="btn btn-primary btn-sm" id="btn-drop-100" type="button">+100 Events</button>
+              <button class="btn btn-ember btn-sm" id="btn-drop-1000" type="button">+1,000 Events</button>
+              <button class="btn btn-ghost btn-sm" id="btn-reset-dist" type="button">Reset</button>
+            </div>
+            <div class="control-group">
+              <div class="segmented" role="group" aria-label="Chart scale">
+                <button class="seg-btn active" id="scale-linear" type="button">Linear Scale</button>
+                <button class="seg-btn" id="scale-log" type="button">Log-Log Scale</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="alpha-slider-bar">
+            <label for="alpha-slider">
+              Power-Law Exponent <strong class="mono text-violet">α = <span id="alpha-value">2.00</span></strong>
+              <span class="slider-hint" id="alpha-hint">(Wildfire / Earthquake regime — extreme tail!)</span>
+            </label>
+            <input type="range" id="alpha-slider" min="1.35" max="3.40" step="0.05" value="2.00" />
+            <div class="slider-ticks mono">
+              <span>1.35 (Catastrophic Tail)</span>
+              <span>2.00 (Classic Nature)</span>
+              <span>3.40 (Tamer Tail)</span>
+            </div>
+          </div>
+
+          <div class="dual-chart-grid">
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <div>
+                  <span class="pill pill-teal">Normal / Bell Curve</span>
+                  <h3>Gradual World <span class="muted">(e.g. Human Height)</span></h3>
+                </div>
+                <div class="mini-stat">
+                  <span>Top 1% Share</span>
+                  <strong class="mono text-teal" id="bell-top1">0%</strong>
+                </div>
+              </div>
+              <canvas id="bell-canvas" width="520" height="290"></canvas>
+              <div class="chart-footer mono">
+                <span>Samples: <strong id="bell-count">0</strong></span>
+                <span>Avg: <strong id="bell-avg">0</strong></span>
+                <span>Max: <strong id="bell-max">0</strong></span>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <div>
+                  <span class="pill pill-ember">Power Law · P(x) ∝ x<sup>−α</sup></span>
+                  <h3>Escalating World <span class="muted">(e.g. Quakes &amp; Fires)</span></h3>
+                </div>
+                <div class="mini-stat">
+                  <span>Top 1% Share</span>
+                  <strong class="mono text-ember" id="power-top1">0%</strong>
+                </div>
+              </div>
+              <canvas id="power-canvas" width="520" height="290"></canvas>
+              <div class="chart-footer mono">
+                <span>Samples: <strong id="power-count">0</strong></span>
+                <span>Avg: <strong id="power-avg">0</strong></span>
+                <span>Max: <strong id="power-max">0</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Devastation Concentration Bar -->
+          <div class="insight-strip">
+            <div class="insight-metric">
+              <div class="insight-bar-header">
+                <span>Cumulative Impact Comparison: How much total damage comes from the <strong>top 1% biggest events</strong>?</span>
+                <span class="mono" id="ratio-badge">Drop events to compare</span>
+              </div>
+              <div class="comparison-bars">
+                <div class="bar-row">
+                  <span class="bar-label">Bell Curve Top 1%</span>
+                  <div class="bar-track">
+                    <div class="bar-fill bg-teal" id="bell-share-bar" style="width: 2%"></div>
+                  </div>
+                  <span class="bar-val mono" id="bell-share-text">0%</span>
+                </div>
+                <div class="bar-row">
+                  <span class="bar-label">Power Law Top 1%</span>
+                  <div class="bar-track">
+                    <div class="bar-fill bg-ember" id="power-share-bar" style="width: 2%"></div>
+                  </div>
+                  <span class="bar-val mono" id="power-share-text">0%</span>
+                </div>
+              </div>
+            </div>
+            <div class="insight-callout" id="scale-explainer">
+              <strong>Try switching to Log-Log Scale!</strong> On a linear graph, a power law looks like an L-shaped cliff. On a <em>log-log</em> graph, it snaps into a <strong>straight diagonal line</strong>—the universal fingerprint of scale-free nature.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 2: SELF-ORGANIZED CRITICALITY (SANDPILE LAB) -->
+    <section id="sandpile" class="chapter chapter-alt">
+      <div class="container">
+        <div class="chapter-header">
+          <span class="chapter-tag">Chapter 02 · Self-Organized Criticality</span>
+          <h2>The Sandpile Lab: Same Tiny Cause, Catastrophic Effect</h2>
+          <p class="chapter-lead">
+            Why do massive disasters happen without a proportionally massive trigger? In 1987, physicists Per Bak, Chao Tang, and Kurt Wiesenfeld discovered <strong>Self-Organized Criticality</strong>. Drop sand grains one by one: the pile naturally steepens until it sits on a knife's edge. Then a <em>single identical grain</em> can trigger a tiny slip—or a massive avalanche.
+          </p>
+        </div>
+
+        <div class="sandpile-layout">
+          <div class="sandpile-stage">
+            <div class="canvas-wrap">
+              <canvas id="sandpile-canvas" width="460" height="460" aria-label="Interactive Bak-Tang-Wiesenfeld Sandpile Simulation"></canvas>
+              <div class="canvas-hint">Click or drag on the grid to drop sand grains</div>
+            </div>
+            <div class="sandpile-legend">
+              <span><i class="swatch s0"></i>0 grains</span>
+              <span><i class="swatch s1"></i>1 grain</span>
+              <span><i class="swatch s2"></i>2 grains</span>
+              <span><i class="swatch s3"></i>3 grains (critical!)</span>
+              <span><i class="swatch s4"></i>4+ toppling!</span>
+            </div>
+          </div>
+
+          <div class="sandpile-controls-col">
+            <div class="control-card">
+              <h3>Sandpile Controls</h3>
+              <div class="btn-grid">
+                <button class="btn btn-primary" id="sp-toggle-auto" type="button">▶ Auto-Drop</button>
+                <button class="btn btn-ember" id="sp-drop-burst" type="button">+250 Grains</button>
+                <button class="btn btn-secondary" id="sp-preset-critical" type="button">Load Critical Pile</button>
+                <button class="btn btn-ghost" id="sp-reset" type="button">Clear Grid</button>
+              </div>
+              <div class="speed-control">
+                <label for="sp-speed">Drop Speed: <span class="mono" id="sp-speed-val">Medium</span></label>
+                <input type="range" id="sp-speed" min="1" max="5" value="3" />
+              </div>
+              <div class="sandpile-stats">
+                <div class="stat-box">
+                  <span class="stat-label">Grains Dropped</span>
+                  <strong class="mono" id="sp-grains">0</strong>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Last Avalanche</span>
+                  <strong class="mono text-amber" id="sp-last">0</strong>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Largest Cascade</span>
+                  <strong class="mono text-ember" id="sp-biggest">0</strong>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Total Avalanches</span>
+                  <strong class="mono text-teal" id="sp-count">0</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-card">
+              <div class="card-head-inline">
+                <h3>Live Avalanche Log-Log Plot</h3>
+                <span class="pill pill-violet mono">Emergent Power Law</span>
+              </div>
+              <p class="small-note">Every avalanche you trigger is plotted below (size vs. frequency on log-log axes). Watch a straight power-law line emerge from pure local rules!</p>
+              <canvas id="sp-loglog-canvas" width="420" height="190"></canvas>
+            </div>
+
+            <div class="control-card">
+              <div class="card-head-inline">
+                <h3>Gradual Accumulation → Sudden Collapse</h3>
+                <span class="mono small-muted">Cumulative topplings</span>
+              </div>
+              <canvas id="sp-timeline-canvas" width="420" height="115"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 3: NATURE'S ESCALATION METER (INTERACTIVE INFOGRAPHICS) -->
+    <section id="nature-infographics" class="chapter">
+      <div class="container">
+        <div class="chapter-header">
+          <span class="chapter-tag">Chapter 03 · Real-World Infographics</span>
+          <h2>How Nature Concentrates Devastation</h2>
+          <p class="chapter-lead">
+            Across geology, ecology, astrophysics, and hydrology, the same signature appears: thousands of minor events barely move the needle, while a single rapid escalation dominates an entire century. Pick a natural phenomenon and drag the scale slider.
+          </p>
+        </div>
+
+        <div class="phenomenon-tabs" role="tablist" aria-label="Natural phenomena">
+          <button class="phenom-tab active" data-phenom="earthquake" role="tab" aria-selected="true" type="button">🌋 Earthquakes</button>
+          <button class="phenom-tab" data-phenom="wildfire" role="tab" aria-selected="false" type="button">🔥 Wildfires</button>
+          <button class="phenom-tab" data-phenom="solar" role="tab" aria-selected="false" type="button">☀️ Solar Flares</button>
+          <button class="phenom-tab" data-phenom="flood" role="tab" aria-selected="false" type="button">🌊 River Floods</button>
+          <button class="phenom-tab" data-phenom="asteroid" role="tab" aria-selected="false" type="button">☄️ Asteroid Impacts</button>
+        </div>
+
+        <div class="infographic-grid">
+          <div class="infographic-visual-card">
+            <div class="visual-top-row">
+              <div>
+                <h3 id="nat-title">Earthquakes (Gutenberg–Richter Law)</h3>
+                <p id="nat-formula" class="mono text-violet">log₁₀ N = a − b·M &nbsp;(Energy ×31.6 per step)</p>
+              </div>
+              <span class="pill pill-ember mono" id="nat-alpha-pill">α ≈ 2.0</span>
+            </div>
+
+            <canvas id="nature-canvas" width="540" height="310"></canvas>
+
+            <div class="nat-slider-wrap">
+              <div class="nat-slider-header">
+                <label for="nat-slider" id="nat-slider-label">Magnitude Scale</label>
+                <strong class="mono text-ember" id="nat-slider-readout">M 7.0</strong>
+              </div>
+              <input type="range" id="nat-slider" min="0" max="100" value="65" />
+              <div class="nat-slider-marks mono" id="nat-slider-marks">
+                <span>M 3.0 (Tremor)</span>
+                <span>M 6.0 (Moderate)</span>
+                <span>M 9.0 (Megathrust)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="infographic-data-col">
+            <div class="equivalence-card">
+              <span class="eq-label">Escalation Equivalence</span>
+              <div class="eq-big mono" id="nat-equiv-big">31,623×</div>
+              <p id="nat-equiv-desc">A single M 7.0 earthquake releases as much seismic energy as 31,623 M 4.0 earthquakes combined.</p>
+            </div>
+
+            <div class="facts-card">
+              <h4>Gradual vs. Rapid Escalation</h4>
+              <div class="dual-compare">
+                <div class="compare-box">
+                  <span class="compare-tag text-teal">Gradual Reality</span>
+                  <p id="nat-gradual">Millions of tiny micro-quakes happen every year—felt by nobody, releasing less than 1% of tectonic energy.</p>
+                </div>
+                <div class="compare-box">
+                  <span class="compare-tag text-ember">Rapid Escalation</span>
+                  <p id="nat-rapid">A handful of megathrust ruptures per century release over 85% of all Earth's seismic energy in minutes.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="benchmark-card">
+              <h4>Historical Power-Law Benchmarks</h4>
+              <div class="benchmark-list" id="nat-benchmarks"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 4: PLAYABLE GAME — EMBERLINE (THE SUPPRESSION PARADOX) -->
+    <section id="emberline-game" class="chapter chapter-alt">
+      <div class="container">
+        <div class="chapter-header">
+          <span class="chapter-tag">Chapter 04 · Playable Simulation Game</span>
+          <h2>Emberline: The Suppression Paradox</h2>
+          <p class="chapter-lead">
+            Trees grow steadily across the valley while lightning strikes at random. Your job: protect the forest for <strong>45 seconds</strong>. Use <strong>Water Drops</strong> to put out active fires, or ignite <strong>Controlled Burns</strong> to break up dense fuel clusters. <em>Warning:</em> putting out every small fire lets fuel connect across the entire map—priming a power-law megafire!
+          </p>
+        </div>
+
+        <div class="game-layout">
+          <div class="game-stage-col">
+            <div class="game-hud">
+              <div class="hud-item">
+                <span class="hud-label">Time Left</span>
+                <strong class="mono" id="game-time">45s</strong>
+              </div>
+              <div class="hud-item">
+                <span class="hud-label">Living Forest</span>
+                <strong class="mono text-teal" id="game-forest">0%</strong>
+              </div>
+              <div class="hud-item">
+                <span class="hud-label">Biggest Single Fire</span>
+                <strong class="mono text-ember" id="game-max-fire">0</strong>
+              </div>
+              <div class="hud-item">
+                <span class="hud-label">Score</span>
+                <strong class="mono text-amber" id="game-score">0</strong>
+              </div>
+            </div>
+
+            <div class="game-canvas-wrap">
+              <canvas id="game-canvas" width="520" height="420" aria-label="Emberline Wildfire Power-Law Game"></canvas>
+              <div class="game-overlay" id="game-overlay">
+                <div class="game-overlay-card">
+                  <h3 id="game-overlay-title">Ready to Manage the Valley?</h3>
+                  <p id="game-overlay-msg">
+                    Prevent catastrophic megafires! Letting small controlled burns clear dense pockets keeps the forest below the critical percolation threshold.
+                  </p>
+                  <div class="overlay-actions">
+                    <button class="btn btn-ember" id="game-start-btn" type="button">Start 45s Mission 🔥</button>
+                    <button class="btn btn-secondary" id="game-auto-suppress-btn" type="button">Watch: Total Suppression Fail</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tool-dock">
+              <button class="tool-btn active" id="tool-burn" data-tool="burn" type="button">
+                <span class="tool-icon">🔥</span>
+                <span class="tool-info">
+                  <strong>Controlled Burn</strong>
+                  <small>Ignite small pocket safely</small>
+                </span>
+              </button>
+              <button class="tool-btn" id="tool-water" data-tool="water" type="button">
+                <span class="tool-icon">💧</span>
+                <span class="tool-info">
+                  <strong>Water Drop</strong>
+                  <small>Extinguish active fire</small>
+                </span>
+              </button>
+              <button class="tool-btn" id="tool-firebreak" data-tool="firebreak" type="button">
+                <span class="tool-icon">⛏️</span>
+                <span class="tool-info">
+                  <strong>Clear Firebreak</strong>
+                  <small>Cut a 3×3 rocky gap</small>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="game-sidebar">
+            <div class="control-card">
+              <h3>Live Fire-Size Distribution</h3>
+              <p class="small-note">Every wildfire in your valley is logged here. Notice whether you get many harmless small fires or one devastating tail event.</p>
+              <canvas id="game-hist-canvas" width="380" height="175"></canvas>
+              <div class="game-mini-metrics mono">
+                <span>Fires: <strong id="game-fire-count">0</strong></span>
+                <span>Trees Burned: <strong id="game-total-burned">0</strong></span>
+                <span>Top Fire Share: <strong class="text-ember" id="game-top-fire-share">0%</strong></span>
+              </div>
+            </div>
+
+            <div class="control-card">
+              <h3>Fuel Density &amp; Critical Threshold</h3>
+              <p class="small-note">Around <strong>59% tree density</strong> (the percolation threshold), clusters connect edge-to-edge and a single spark can wipe out the valley.</p>
+              <div class="density-meter">
+                <div class="density-bar-bg">
+                  <div class="density-threshold-line" style="left: 59%" title="Percolation Threshold (~59%)"></div>
+                  <div class="density-bar-fill" id="game-density-bar" style="width: 30%"></div>
+                </div>
+                <div class="density-labels mono">
+                  <span>0% Safe</span>
+                  <span class="text-amber">59% Tipping Point</span>
+                  <span class="text-ember">100% Supercritical</span>
+                </div>
+              </div>
+              <div class="game-tip-box" id="game-tip-box">
+                <strong>Strategy Tip:</strong> Don't panic-douse every tiny spark! Use <em>Controlled Burns</em> or <em>Firebreaks</em> when density climbs past 55%.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 5: RAPID-FIRE INTUITION QUIZ -->
+    <section id="intuition-quiz" class="chapter">
+      <div class="container">
+        <div class="chapter-header">
+          <span class="chapter-tag">Chapter 05 · Test Your Intuition</span>
+          <h2>Gradual or Catastrophic?</h2>
+          <p class="chapter-lead">
+            Human intuition evolved in a small, local world of bell curves. Can you tell which real-world forces obey gentle averages and which ones hide explosive power-law tails?
+          </p>
+        </div>
+
+        <div class="quiz-shell">
+          <div class="quiz-topbar">
+            <span class="mono" id="quiz-progress">Question 1 of 6</span>
+            <div class="quiz-score-pills mono">
+              <span>Score: <strong class="text-teal" id="quiz-score">0</strong></span>
+              <span>Streak: <strong class="text-amber" id="quiz-streak">0</strong> 🔥</span>
+            </div>
+          </div>
+
+          <div class="quiz-card" id="quiz-card">
+            <div class="quiz-scenario-badge" id="quiz-category">Earth Science</div>
+            <h3 class="quiz-question" id="quiz-question">Loading question...</h3>
+            <p class="quiz-context" id="quiz-context"></p>
+            <div class="quiz-options" id="quiz-options"></div>
+            <div class="quiz-feedback hidden" id="quiz-feedback">
+              <div class="feedback-header" id="quiz-feedback-title"></div>
+              <p id="quiz-feedback-body"></p>
+              <button class="btn btn-primary btn-sm" id="quiz-next-btn" type="button">Next Scenario →</button>
+            </div>
+          </div>
+
+          <div class="quiz-summary hidden" id="quiz-summary">
+            <div class="rank-badge" id="quiz-rank-badge">🏅 Complexity Explorer</div>
+            <h3 id="quiz-summary-title">You scored 0 / 6</h3>
+            <p id="quiz-summary-text"></p>
+            <button class="btn btn-primary" id="quiz-restart-btn" type="button">Play Again ↻</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAKEAWAY FOOTER -->
+    <section class="takeaway-section">
+      <div class="container">
+        <div class="takeaway-card">
+          <h2>The Core Lesson of Power Laws</h2>
+          <div class="takeaway-grid">
+            <div class="takeaway-item">
+              <span class="takeaway-num mono">01</span>
+              <h4>Averages Lie in Fat-Tailed Systems</h4>
+              <p>In a power-law system, the "average" earthquake, wildfire, or flood tells you almost nothing about the one event that actually defines history.</p>
+            </div>
+            <div class="takeaway-item">
+              <span class="takeaway-num mono">02</span>
+              <h4>Small Causes, Massive Cascades</h4>
+              <p>Systems self-organize to critical tipping points. Rapid escalation doesn't require a giant trigger—just stored tension waiting for a spark.</p>
+            </div>
+            <div class="takeaway-item">
+              <span class="takeaway-num mono">03</span>
+              <h4>Resilience Beats Total Suppression</h4>
+              <p>Allowing frequent, harmless small releases (like prescribed burns or modular firebreaks) prevents tension from building into a catastrophic tail event.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Built as an interactive explorable explanation of <strong>Power Laws &amp; Self-Organized Criticality</strong>.</p>
+      <p class="mono small-muted">P(x) ∝ x<sup>−α</sup> · Pure HTML5 Canvas + Web Audio</p>
+    </div>
+  </footer>
+
+  <!-- Badge Unlock Toast -->
+  <div class="toast" id="badge-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
