@@ -1,4 +1,5 @@
 import { sound } from './audio.js';
+import { getThemePalette, onThemeChange } from './theme.js';
 
 export function initSandpile(onBadge) {
   const canvas = document.getElementById('sandpile-canvas');
@@ -26,12 +27,10 @@ export function initSandpile(onBadge) {
   let speedLevel = 3;
   let badgeAwarded = false;
 
-  const COLORS = [
-    '#0f172a', // 0
-    '#1e4e5f', // 1
-    '#2dd4bf', // 2
-    '#ffb020', // 3 (critical!)
-  ];
+  function getSandColors() {
+    const pal = getThemePalette();
+    return [pal.sandEmpty, pal.sand1, pal.sand2, pal.sand3];
+  }
 
   function idx(x, y) {
     return y * N + x;
@@ -132,8 +131,10 @@ export function initSandpile(onBadge) {
     const { width, height } = canvas;
     const cellW = width / N;
     const cellH = height / N;
+    const pal = getThemePalette();
+    const colors = getSandColors();
 
-    ctx.fillStyle = '#080b10';
+    ctx.fillStyle = pal.canvasDeep;
     ctx.fillRect(0, 0, width, height);
 
     for (let y = 0; y < N; y++) {
@@ -149,7 +150,7 @@ export function initSandpile(onBadge) {
           ctx.fillStyle = `rgb(${r},${g},${b})`;
           flash[i] *= 0.84;
         } else {
-          ctx.fillStyle = COLORS[Math.min(3, val)];
+          ctx.fillStyle = colors[Math.min(3, val)];
         }
         ctx.fillRect(x * cellW, y * cellH, cellW - 0.6, cellH - 0.6);
       }
@@ -162,12 +163,13 @@ export function initSandpile(onBadge) {
     const w = width - pad.left - pad.right;
     const h = height - pad.top - pad.bottom;
 
+    const pal = getThemePalette();
     logCtx.clearRect(0, 0, width, height);
-    logCtx.fillStyle = '#090d14';
+    logCtx.fillStyle = pal.canvasBg;
     logCtx.fillRect(0, 0, width, height);
 
     // Axes
-    logCtx.strokeStyle = 'rgba(255,255,255,0.2)';
+    logCtx.strokeStyle = pal.axis;
     logCtx.beginPath();
     logCtx.moveTo(pad.left, pad.top);
     logCtx.lineTo(pad.left, pad.top + h);
@@ -175,7 +177,7 @@ export function initSandpile(onBadge) {
     logCtx.stroke();
 
     if (avalancheSizes.length < 8) {
-      logCtx.fillStyle = '#64748b';
+      logCtx.fillStyle = pal.textDim;
       logCtx.font = '12px Inter, sans-serif';
       logCtx.textAlign = 'center';
       logCtx.fillText('Drop grains or hit Auto-Drop to see the power law emerge', width / 2, height / 2);
@@ -239,7 +241,7 @@ export function initSandpile(onBadge) {
     }
     logCtx.restore();
 
-    logCtx.fillStyle = '#94a3b8';
+    logCtx.fillStyle = pal.textMuted;
     logCtx.font = '10px JetBrains Mono, monospace';
     logCtx.textAlign = 'center';
     logCtx.fillText('log₁₀(Avalanche Size)', pad.left + w / 2, height - 6);
@@ -253,8 +255,9 @@ export function initSandpile(onBadge) {
     const w = width - pad.left - pad.right;
     const h = height - pad.top - pad.bottom;
 
+    const pal = getThemePalette();
     timeCtx.clearRect(0, 0, width, height);
-    timeCtx.fillStyle = '#090d14';
+    timeCtx.fillStyle = pal.canvasBg;
     timeCtx.fillRect(0, 0, width, height);
 
     if (cumulativeHistory.length < 2) return;
@@ -282,7 +285,7 @@ export function initSandpile(onBadge) {
     timeCtx.fillStyle = grad;
     timeCtx.fill();
 
-    timeCtx.fillStyle = '#94a3b8';
+    timeCtx.fillStyle = pal.textMuted;
     timeCtx.font = '10px JetBrains Mono, monospace';
     timeCtx.textAlign = 'left';
     timeCtx.fillText('Notice the flat steps → sudden vertical cliffs!', pad.left + 4, height - 4);
@@ -388,6 +391,7 @@ export function initSandpile(onBadge) {
   }
 
   // Initialize with a near-critical pile & a few seed drops so it's immediately exciting
+  onThemeChange(() => drawAll());
   loadCriticalPile();
   for (let i = 0; i < 40; i++) {
     dropGrain(Math.floor(Math.random() * N), Math.floor(Math.random() * N), true);

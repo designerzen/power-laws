@@ -1,4 +1,5 @@
 import { sound } from './audio.js';
+import { initThemeToggle, getThemePalette, onThemeChange } from './theme.js';
 import { initBellVsPower } from './bellVsPower.js';
 import { initSandpile } from './sandpile.js';
 import { initDevastationExplorer } from './devastationExplorer.js';
@@ -104,7 +105,8 @@ function initHeroCanvas() {
   let frame = 0;
   function animate() {
     frame++;
-    ctx.fillStyle = 'rgba(11, 14, 20, 0.22)';
+    const pal = getThemePalette();
+    ctx.fillStyle = pal.heroFade;
     ctx.fillRect(0, 0, w, h);
 
     if (frame % 16 === 0) {
@@ -133,6 +135,11 @@ function initHeroCanvas() {
 
   resize();
   window.addEventListener('resize', resize);
+  onThemeChange(() => {
+    const pal = getThemePalette();
+    ctx.fillStyle = pal.canvasBg;
+    ctx.fillRect(0, 0, w, h);
+  });
   for (let i = 0; i < 30; i++) spawnEvent(false);
   requestAnimationFrame(animate);
 }
@@ -180,6 +187,7 @@ function initSoundToggle() {
 
 // ---------- Bootstrap ----------
 document.addEventListener('DOMContentLoaded', () => {
+  initThemeToggle();
   initSoundToggle();
   initNavigation();
   initHeroCanvas();

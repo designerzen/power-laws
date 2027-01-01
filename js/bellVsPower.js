@@ -1,4 +1,5 @@
 import { sound } from './audio.js';
+import { getThemePalette, onThemeChange } from './theme.js';
 
 function sampleNormal(mean = 10, std = 2.2) {
   let u = 0;
@@ -103,12 +104,13 @@ export function initBellVsPower(onBadge) {
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
+    const pal = getThemePalette();
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#090d14';
+    ctx.fillStyle = pal.canvasBg;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle grid
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = pad.top + (plotH * i) / 4;
@@ -119,7 +121,7 @@ export function initBellVsPower(onBadge) {
     }
 
     // Axes
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = pal.axis;
     ctx.beginPath();
     ctx.moveTo(pad.left, pad.top);
     ctx.lineTo(pad.left, pad.top + plotH);
@@ -127,7 +129,7 @@ export function initBellVsPower(onBadge) {
     ctx.stroke();
 
     if (samples.length === 0) {
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = pal.textDim;
       ctx.font = '13px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Click "+100 Events" above to simulate', width / 2, height / 2);
@@ -186,12 +188,12 @@ export function initBellVsPower(onBadge) {
         ctx.font = 'bold 11px JetBrains Mono, monospace';
         ctx.textAlign = 'left';
         ctx.fillText(`+${overflow} EXTREME TAIL →`, bx + 8, by + 15);
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = pal.text;
         ctx.fillText(`Peak: ${formatNum(maxActual)}× base`, bx + 8, by + 29);
       }
 
       // Axis labels
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = pal.textMuted;
       ctx.font = '11px JetBrains Mono, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(opts.isPower ? 'Event Size (linear — tail shoots off right →)' : 'Event Size (linear)', pad.left + plotW / 2, height - 10);
@@ -290,7 +292,7 @@ export function initBellVsPower(onBadge) {
       }
 
       // X ticks
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = pal.textMuted;
       ctx.font = '10px JetBrains Mono, monospace';
       ctx.textAlign = 'center';
       for (let t = 0; t <= Math.floor(maxLog); t++) {
@@ -385,6 +387,7 @@ export function initBellVsPower(onBadge) {
   });
 
   updateAlphaHint();
+  onThemeChange(() => render());
   // Seed initial samples so charts look rich right away
   for (let i = 0; i < 250; i++) {
     bellSamples.push(sampleNormal(10, 2.2));

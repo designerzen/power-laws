@@ -1,4 +1,5 @@
 import { sound } from './audio.js';
+import { getThemePalette, onThemeChange } from './theme.js';
 
 // Emberline: Drossel-Schwabl Forest Fire Game teaching the Suppression Paradox
 // Cell states: 0 = empty/ash, 1 = tree, 2 = burning, 3 = rocky firebreak
@@ -290,8 +291,9 @@ export function initForestFireGame(onBadge) {
     const { width, height } = canvas;
     const cw = width / COLS;
     const ch = height / ROWS;
+    const pal = getThemePalette();
 
-    ctx.fillStyle = '#0c1118';
+    ctx.fillStyle = pal.forestBg;
     ctx.fillRect(0, 0, width, height);
 
     for (let y = 0; y < ROWS; y++) {
@@ -299,11 +301,11 @@ export function initForestFireGame(onBadge) {
         const s = grid[idx(x, y)];
         if (s === 0) continue;
         if (s === 1) {
-          ctx.fillStyle = (x + y) % 2 === 0 ? '#1e7a5c' : '#24916d';
+          ctx.fillStyle = (x + y) % 2 === 0 ? pal.treeA : pal.treeB;
         } else if (s === 2) {
           ctx.fillStyle = Math.random() < 0.5 ? '#ff5a26' : '#ffb020';
         } else if (s === 3) {
-          ctx.fillStyle = '#475569';
+          ctx.fillStyle = pal.firebreak;
         }
         ctx.fillRect(x * cw + 0.5, y * ch + 0.5, cw - 1, ch - 1);
       }
@@ -316,8 +318,9 @@ export function initForestFireGame(onBadge) {
     const w = width - pad.left - pad.right;
     const h = height - pad.top - pad.bottom;
 
+    const pal = getThemePalette();
     histCtx.clearRect(0, 0, width, height);
-    histCtx.fillStyle = '#090d14';
+    histCtx.fillStyle = pal.canvasBg;
     histCtx.fillRect(0, 0, width, height);
 
     const allSizes = [...finishedFireSizes, ...currentFireSizes.values()];
@@ -348,12 +351,12 @@ export function initForestFireGame(onBadge) {
       histCtx.fillStyle = i >= 3 ? '#ff5a26' : i === 2 ? '#ffb020' : '#2dd4bf';
       histCtx.fillRect(x, y, barW - 12, bh);
 
-      histCtx.fillStyle = '#94a3b8';
+      histCtx.fillStyle = pal.textMuted;
       histCtx.font = '10px JetBrains Mono, monospace';
       histCtx.textAlign = 'center';
       histCtx.fillText(b.label, x + (barW - 12) / 2, height - 8);
       if (b.count > 0) {
-        histCtx.fillStyle = '#f8fafc';
+        histCtx.fillStyle = pal.text;
         histCtx.fillText(String(b.count), x + (barW - 12) / 2, Math.max(12, y - 4));
       }
     });
@@ -415,6 +418,10 @@ export function initForestFireGame(onBadge) {
     requestAnimationFrame(loop);
   }
 
+  onThemeChange(() => {
+    drawHist();
+    drawGrid();
+  });
   seedValley(0.46);
   updateHUD();
   drawHist();

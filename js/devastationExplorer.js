@@ -1,4 +1,5 @@
 import { sound } from './audio.js';
+import { getThemePalette } from './theme.js';
 
 const PHENOMENA = {
   earthquake: {
@@ -230,15 +231,16 @@ export function initDevastationExplorer(onBadge) {
     const { width, height } = canvas;
     const t = sliderPct / 100; // 0..1
 
+    const pal = getThemePalette();
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#080b12';
+    ctx.fillStyle = pal.canvasDeep;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle polar grid background
     const cx = width * 0.42;
     const cy = height * 0.52;
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.strokeStyle = pal.polarRing;
     ctx.lineWidth = 1;
     for (let r = 28; r <= 140; r += 28) {
       ctx.beginPath();
@@ -251,7 +253,7 @@ export function initDevastationExplorer(onBadge) {
     ctx.beginPath();
     ctx.arc(46, cy, 4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = pal.textMuted;
     ctx.font = '10px JetBrains Mono, monospace';
     ctx.textAlign = 'center';
     ctx.fillText('1× Minor', 46, cy + 20);
@@ -291,8 +293,8 @@ export function initDevastationExplorer(onBadge) {
     const barTop = 34;
     const barH = height - 68;
 
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillStyle = pal.barTrack;
+    ctx.strokeStyle = pal.barBorder;
     ctx.fillRect(barX, barTop, barW, barH);
     ctx.strokeRect(barX, barTop, barW, barH);
 
@@ -306,16 +308,16 @@ export function initDevastationExplorer(onBadge) {
     ctx.fillRect(barX + 2, barTop + barH - fillH, barW - 4, fillH);
 
     // Labels for meter
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = pal.text;
     ctx.font = 'bold 11px JetBrains Mono, monospace';
     ctx.textAlign = 'center';
     ctx.fillText('ENERGY', barX + barW / 2, barTop - 10);
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = pal.textMuted;
     ctx.font = '10px JetBrains Mono, monospace';
     ctx.fillText('Log → Linear', barX + barW / 2, height - 12);
 
     // Readout inside canvas
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = pal.text;
     ctx.font = 'bold 13px Space Grotesk, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(p.formatVal(currentVal()), 16, 26);

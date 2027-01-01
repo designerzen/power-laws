@@ -3,7 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
   <title>The Escalation Effect — An Interactive Guide to Power Laws in Nature</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('power-laws-theme');
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+        document.documentElement.style.colorScheme = 'dark';
+      }
+    })();
+  </script>
   <meta name="description" content="An interactive, playable visual guide to power laws, self-organized criticality, and why nature's greatest devastation happens through rapid escalation rather than gradual change." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -37,6 +51,10 @@
             <span class="badge-dot" data-badge="quiz" title="Tail-Risk Master"></span>
           </div>
         </div>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="true" title="Switch to Light Mode">
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+          <span id="theme-label" class="sound-label">Dark</span>
+        </button>
         <button id="sound-toggle" class="icon-btn" type="button" aria-pressed="false" title="Toggle procedural sound effects">
           <span id="sound-icon" aria-hidden="true">🔇</span>
           <span class="sound-label">Sound</span>

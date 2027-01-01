@@ -3,15 +3,26 @@
    Aesthetic: Seismic Field Journal / Tactile Scientific Interactive
    ========================================================================== */
 
-:root {
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0b0e14;
   --bg-alt: #101521;
   --surface: #151c2c;
   --surface-2: #1c2539;
+  --header-bg: rgba(11, 14, 20, 0.84);
+  --footer-bg: #080a0f;
+  --canvas-bg: #080b10;
+  --hero-overlay-inner: rgba(11, 14, 20, 0.45);
+  --hero-overlay-outer: rgba(11, 14, 20, 0.88);
+  --telemetry-bg: rgba(21, 28, 44, 0.78);
+  --game-overlay-bg: rgba(8, 11, 18, 0.82);
+  --hint-bg: rgba(11, 14, 20, 0.84);
   --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.16);
 
   --text: #f1f5f9;
+  --text-body: #cbd5e1;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
@@ -29,6 +40,38 @@
   --radius: 14px;
   --radius-sm: 9px;
   --shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --bg-alt: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #e2e8f0;
+  --header-bg: rgba(248, 250, 252, 0.88);
+  --footer-bg: #e2e8f0;
+  --canvas-bg: #f1f5f9;
+  --hero-overlay-inner: rgba(248, 250, 252, 0.52);
+  --hero-overlay-outer: rgba(241, 245, 249, 0.92);
+  --telemetry-bg: rgba(255, 255, 255, 0.86);
+  --game-overlay-bg: rgba(248, 250, 252, 0.88);
+  --hint-bg: rgba(255, 255, 255, 0.90);
+  --border: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(15, 23, 42, 0.22);
+
+  --text: #0f172a;
+  --text-body: #334155;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+
+  --ember: #ea4816;
+  --ember-glow: rgba(234, 72, 22, 0.24);
+  --amber: #d97706;
+  --teal: #0d9488;
+  --teal-glow: rgba(13, 148, 136, 0.22);
+  --violet: #7c3aed;
+
+  --shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
 }
 
 *, *::before, *::after {
@@ -90,7 +133,7 @@ strong {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(11, 14, 20, 0.82);
+  background: var(--header-bg);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
 }
@@ -310,7 +353,7 @@ strong {
 .hero-overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 28% 45%, rgba(11, 14, 20, 0.45), rgba(11, 14, 20, 0.88) 72%);
+  background: radial-gradient(circle at 28% 45%, var(--hero-overlay-inner), var(--hero-overlay-outer) 72%);
   pointer-events: none;
 }
 
@@ -360,7 +403,7 @@ strong {
 .hero-subtitle {
   font-size: clamp(1.02rem, 1.5vw, 1.2rem);
   max-width: 660px;
-  color: #cbd5e1;
+  color: var(--text-body);
   margin-bottom: 1.8rem;
 }
 
@@ -379,7 +422,7 @@ strong {
 }
 
 .telemetry-card {
-  background: rgba(21, 28, 44, 0.78);
+  background: var(--telemetry-bg);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -431,7 +474,7 @@ strong {
 
 .chapter-lead {
   font-size: 1.04rem;
-  color: #cbd5e1;
+  color: var(--text-body);
 }
 
 /* ---------- Chapter 1: Bell vs Power ---------- */
@@ -628,7 +671,7 @@ input[type="range"] {
 
 .insight-callout {
   font-size: 0.86rem;
-  color: #cbd5e1;
+  color: var(--text-body);
   border-left: 3px solid var(--violet);
   padding-left: 0.9rem;
 }
@@ -654,7 +697,7 @@ input[type="range"] {
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  background: #080b10;
+  background: var(--canvas-bg);
 }
 
 #sandpile-canvas {
@@ -670,9 +713,9 @@ input[type="range"] {
   bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(11, 14, 20, 0.84);
+  background: var(--hint-bg);
   border: 1px solid var(--border);
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.76rem;
   padding: 0.3rem 0.7rem;
   border-radius: 999px;
@@ -847,7 +890,7 @@ input[type="range"] {
   width: 100%;
   height: auto;
   display: block;
-  background: #080b10;
+  background: var(--canvas-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   margin-bottom: 1rem;
@@ -876,7 +919,7 @@ input[type="range"] {
 }
 
 .equivalence-card {
-  background: linear-gradient(145deg, rgba(255, 90, 38, 0.14), rgba(21, 28, 44, 0.95));
+  background: linear-gradient(145deg, rgba(255, 90, 38, 0.14), var(--surface));
   border: 1px solid rgba(255, 90, 38, 0.35);
   border-radius: var(--radius);
   padding: 1.15rem 1.25rem;
@@ -893,14 +936,14 @@ input[type="range"] {
 .eq-big {
   font-size: clamp(1.9rem, 3.2vw, 2.65rem);
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
   margin: 0.2rem 0 0.4rem;
 }
 
 .equivalence-card p {
   margin: 0;
   font-size: 0.9rem;
-  color: #e2e8f0;
+  color: var(--text-body);
 }
 
 .facts-card, .benchmark-card {
@@ -1006,7 +1049,7 @@ input[type="range"] {
   border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  background: #0a1017;
+  background: var(--canvas-bg);
   box-shadow: var(--shadow);
 }
 
@@ -1021,7 +1064,7 @@ input[type="range"] {
 .game-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(8, 11, 18, 0.82);
+  background: var(--game-overlay-bg);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -1041,7 +1084,7 @@ input[type="range"] {
 
 .game-overlay-card p {
   font-size: 0.92rem;
-  color: #cbd5e1;
+  color: var(--text-body);
   margin-bottom: 1.2rem;
 }
 
@@ -1146,7 +1189,7 @@ input[type="range"] {
   border-radius: 8px;
   padding: 0.7rem 0.85rem;
   font-size: 0.84rem;
-  color: #cbd5e1;
+  color: var(--text-body);
 }
 
 /* ---------- Chapter 5: Quiz ---------- */
@@ -1318,7 +1361,7 @@ input[type="range"] {
 .site-footer {
   padding: 2rem 0;
   border-top: 1px solid var(--border);
-  background: #080a0f;
+  background: var(--footer-bg);
 }
 
 .footer-inner {
